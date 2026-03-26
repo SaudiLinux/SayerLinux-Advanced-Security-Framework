@@ -1,0 +1,11 @@
+aiohttp
+asyncio
+beautifulsoup4
+colorama
+fake-useragent
+reportlab
+playwright
+celery
+redis
+pymongo
+flask

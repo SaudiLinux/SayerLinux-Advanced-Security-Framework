@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SayerLinux C&C Dashboard v5.0</title>
+    <!-- استدعاء خطوط وأيقونات احترافية -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        :root {
+            --primary-bg: #0a0a0b;
+            --card-bg: #141417;
+            --accent-color: #00ff41; /* لون المبرمجين الكلاسيكي */
+            --danger-color: #ff3e3e;
+            --warning-color: #ffab00;
+            --text-color: #e0e0e0;
+        }
+
+        body {
+            background-color: var(--primary-bg);
+            color: var(--text-color);
+            font-family: 'Cairo', sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        header {
+            border-bottom: 2px solid var(--accent-color);
+            padding-bottom: 10px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            border: 1px solid #333;
+            transition: 0.3s;
+        }
+
+        .stat-card:hover { border-color: var(--accent-color); transform: translateY(-5px); }
+        .stat-card h3 { margin: 0; font-size: 0.9em; color: #888; }
+        .stat-card p { margin: 10px 0 0; font-size: 1.8em; font-weight: bold; color: var(--accent-color); }
+
+        .search-section { margin-bottom: 30px; }
+        .search-bar {
+            width: 100%;
+            padding: 15px;
+            background: var(--card-bg);
+            border: 1px solid #333;
+            border-radius: 8px;
+            color: white;
+            font-size: 1em;
+            outline: none;
+        }
+        .search-bar:focus { border-color: var(--accent-color); }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--card-bg);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        th, td { padding: 15px; text-align: right; border-bottom: 1px solid #222; }
+        th { background: #1c1c21; color: var(--accent-color); font-weight: bold; }
+
+        .severity-CRITICAL { color: var(--danger-color); font-weight: bold; }
+        .severity-HIGH { color: var(--warning-color); }
+
+        .btn-exploit {
+            background: linear-gradient(45deg, #ff4b2b, #ff416c);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+            font-family: 'Cairo', sans-serif;
+        }
+
+        .btn-exploit:hover { box-shadow: 0 0 15px rgba(255, 65, 108, 0.5); }
+
+        .terminal-text { font-family: 'Fira Code', monospace; font-size: 0.85em; color: #00ff41; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div>
+        <h1 style="margin:0; color: var(--accent-color);">SayerLinux Intelligence Dashboard</h1>
+        <small>الإصدار {{ info.version }} | المبرمج: {{ info.developer }}</small>
+    </div>
+    <div style="text-align: left;">
+        <span class="terminal-text">STATUS: {{ info.status }}</span>
+    </div>
+</header>
+
+<div class="stats-container">
+    <div class="stat-card"><h3>الأهداف المكتشفة</h3><p>{{ stats.total_targets }}</p></div>
+    <div class="stat-card"><h3>إجمالي الثغرات</h3><p>{{ stats.total_vulns }}</p></div>
+    <div class="stat-card"><h3>ثغرات Critical</h3><p style="color: var(--danger-color);">{{ stats.critical_count }}</p></div>
+    <div class="stat-card"><h3>ثغرات High</h3><p style="color: var(--warning-color);">{{ stats.high_count }}</p></div>
+</div>
+
+<div class="search-section">
+    <form action="/search" method="get">
+        <input type="text" name="q" class="search-bar" placeholder="ابحث عن نطاق .il أو نوع ثغرة محدد..." value="{{ query or '' }}">
+    </form>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th>الرابط المستهدف</th>
+            <th>نوع الثغرة</th>
+            <th>الخطورة</th>
+            <th>تاريخ الاكتشاف</th>
+            <th>التحكم</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for v in vulns %}
+        <tr>
+            <td class="terminal-text">{{ v.target_url }}</td>
+            <td>{{ v.type }}</td>
+            <td class="severity-{{ v.severity }}">{{ v.severity }}</td>
+            <td style="font-size: 0.8em; color: #666;">{{ v.discovery_time.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>
+                <button class="btn-exploit" onclick="launchExploit('{{ v._id }}', '{{ v.target_url }}')">استغلال ⚡</button>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<script>
+async function launchExploit(vulnId, target) {
+    const result = await Swal.fire({
+        title: 'تأكيد العملية',
+        text: `هل أنت متأكد من شن هجوم استغلال تلقائي على ${target}؟`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ff416c',
+        cancelButtonColor: '#333',
+        confirmButtonText: 'نعم، نفذ الهجوم!',
+        cancelButtonText: 'إلغاء'
+    });
+
+    if (result.isConfirmed) {
+        Swal.fire({
+            title: 'جاري الاستغلال...',
+            text: 'يتم الآن حقن الحمولة البرمجية واختراق الهدف',
+            allowOutsideClick: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+
+        try {
+            const response = await fetch(`/api/exploit/${vulnId}`, { method: 'POST' });
+            const data = await response.json();
+
+            if (data.status === 'success') {
+                Swal.fire({
+                    title: 'تم الاختراق بنجاح!',
+                    html: `<div style="text-align:right; background:#000; color:#0f0; padding:10px; font-family:monospace; font-size:0.8em;">
+                            <b>المخرجات:</b><br>${data.output}
+                           </div>`,
+                    icon: 'success'
+                });
+            } else {
+                Swal.fire('فشلت العملية', data.message, 'error');
+            }
+        } catch (error) {
+            Swal.fire('خطأ في النظام', 'تعذر الاتصال بخادم C&C', 'error');
+        }
+    }
+}
+</script>
+
+</body>
+</html>
